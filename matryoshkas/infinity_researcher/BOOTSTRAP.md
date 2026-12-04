@@ -1,3 +1,0 @@
-# Bootstrap infinity_researcher
-
-Это проект локального входа, не замена общему bootstrap. Сначала launcher подтверждает identity, принятый baseline, scope, lease, Pacer, STOP и точные refs. При отсутствии обязательного входа — BLOCKED, ремонт через infinity_keeper. Затем применить общий BOOTSTRAP, CORE, CONTRACT, локальный CORE.infinity, этот CONTRACT, skills/INDEX и memory/INDEX. Восстановить опубликованные work/state SHA, активную цель, WORKLOG, предыдущие эффекты и детей; выполнить следующий незавершённый шаг, не повторять UNKNOWN effect. Новое кресло только по разрешённому launch. Отсутствие действующего мандата означает отсутствие запуска. Никаких записей в чужое состояние.

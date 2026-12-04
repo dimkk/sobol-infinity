@@ -8,7 +8,7 @@ harness: Existing authorized runtime only; not installed or started
 lead_thread: null
 keeper: advisor
 parent: advisor
-children: [infinity_reflector, infinity_researcher, infinity_experimenter]
+children: [infinity_reflector]
 status: draft
 owns:
   - matryoshkas/infinity_keeper/**
