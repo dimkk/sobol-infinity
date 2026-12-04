@@ -1,0 +1,28 @@
+schema_version: 1
+matryoshkas:
+  - id: infinity_keeper
+    purpose: House portfolio and preliminary acceptance
+    status: draft
+    version: unreleased
+    runtime: codex
+    model: null
+    reasoning: null
+    lead_thread: null
+    parent: advisor
+    children: [infinity_reflector]
+    consumes: [plans/candidates/, plans/tasks/, authorized evidence]
+    produces: [plans/, proposals/, matryoshkas/infinity_keeper/WORKLOG.md]
+    last_run: null
+  - id: infinity_reflector
+    purpose: Extract evidence and lessons from authorized work
+    status: draft
+    version: unreleased
+    runtime: codex
+    model: null
+    reasoning: null
+    lead_thread: null
+    parent: infinity_keeper
+    children: []
+    consumes: [authorized work evidence]
+    produces: [observations/, matryoshkas/infinity_reflector/WORKLOG.md]
+    last_run: null

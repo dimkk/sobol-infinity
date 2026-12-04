@@ -1,0 +1,16 @@
+id: infinity_keeper
+version: 1
+purpose: Владение портфелем и результатом дома
+runtime: codex
+model: null
+reasoning: null
+harness: Existing authorized runtime only; not installed or started
+lead_thread: null
+keeper: advisor
+parent: advisor
+children: [infinity_reflector]
+status: draft
+owns:
+  - matryoshkas/infinity_keeper/**
+  - plans/**
+  - proposals/**
