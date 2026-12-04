@@ -1,4 +1,5 @@
 # WORKLOG — infinity_keeper
 
-Статус: definition design only; экземпляр не запущен. История исполнения отсутствует.
-Формат записей при авторизованной работе: UTC | actor | task | event | outcome | evidence/ref.
+| Дата UTC | Инициатива | Событие | Результат |
+|---|---|---|---|
+| 2026-12-04 | [INFINITY-01](../../plans/work/INFINITY-01.md) | Выбран кандидат и отправлена постановка `research_keeper` | `investigating`. Один активный слот, запрос доставлен, результат ожидается. |
