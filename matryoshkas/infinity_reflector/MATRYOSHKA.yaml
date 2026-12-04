@@ -1,0 +1,15 @@
+id: infinity_reflector
+version: 1
+purpose: Извлечение опыта и сигналов из деятельности
+runtime: codex
+model: null
+reasoning: null
+harness: Existing authorized runtime only; not installed or started
+lead_thread: null
+keeper: infinity_keeper
+parent: infinity_keeper
+children: []
+status: draft
+owns:
+  - matryoshkas/infinity_reflector/**
+  - observations/**

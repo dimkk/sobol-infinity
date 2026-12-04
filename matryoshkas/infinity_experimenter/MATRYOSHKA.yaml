@@ -1,0 +1,15 @@
+id: infinity_experimenter
+version: 1
+purpose: Ограниченные воспроизводимые эксперименты
+runtime: codex
+model: null
+reasoning: null
+harness: Existing authorized runtime only; not installed or started
+lead_thread: null
+keeper: infinity_keeper
+parent: infinity_keeper
+children: []
+status: draft
+owns:
+  - matryoshkas/infinity_experimenter/**
+  - experiments/**
