@@ -1,18 +1,18 @@
 # Контрактное происхождение и интеграция
 
-**DRAFT.** Изученный source snapshot: sobol-contracts main @ e56d6f5c655206a52989962815ac8f91d801e7a4; это provenance, не accepted release и не attest runtime. Advisor reference @ 6012c46d1245c80aee4d98ae5027581eb878fed6. Перед запуском хранитель/contract_keeper должны разрешить фактическую принятую версию, проверить совместимость и доставку; при отсутствии — BLOCKED. Не подделывать accepted_contract_sha, bundle или release manifest: docs/format описывает экспериментальный standalone checker для demo, а не готовый организационный runtime.
+Изученный снимок исходников — `sobol-contracts@e56d6f5c655206a52989962815ac8f91d801e7a4`. Он фиксирует происхождение проекта. Принятый релиз и работа runtime подтверждаются отдельными квитанциями. При запуске хранитель и contract keeper проверяют совместимость, принятую версию и доставку.
 
-| Обязательство | Источник | Где отражено |
-|---|---|---|
-| Идентичность, hierarchy, bootstrap | [BOOTSTRAP](https://github.com/dimkk/sobol-contracts/blob/e56d6f5c655206a52989962815ac8f91d801e7a4/sobol-contract/BOOTSTRAP.sobol.md), [CORE](https://github.com/dimkk/sobol-contracts/blob/e56d6f5c655206a52989962815ac8f91d801e7a4/sobol-contract/CORE.sobol.md) | CORE.infinity, role contracts, OPERATIONS |
-| Мандат, Git, приёмка, STOP, runtime, anti-drift | [CONTRACT](https://github.com/dimkk/sobol-contracts/blob/e56d6f5c655206a52989962815ac8f91d801e7a4/sobol-contract/CONTRACT.sobol.md) | HOUSE, OPERATIONS, BOOTSTRAP plan |
-| Создание definition vs instance | [creation policy](https://github.com/dimkk/sobol-contracts/blob/e56d6f5c655206a52989962815ac8f91d801e7a4/docs/matryoshka-creation.md) | HOUSE, local definitions, REGISTRY |
-| Git, checkpoint, fork, heartbeat | [Git protocol](https://github.com/dimkk/sobol-contracts/blob/e56d6f5c655206a52989962815ac8f91d801e7a4/docs/git-state-protocol.md) | OPERATIONS and role contracts |
-| Загрузка и manifest | [baseline loading](https://github.com/dimkk/sobol-contracts/blob/e56d6f5c655206a52989962815ac8f91d801e7a4/docs/baseline-loading.md), [catalog](https://github.com/dimkk/sobol-contracts/blob/e56d6f5c655206a52989962815ac8f91d801e7a4/sobol-contract/organization-manifest.yaml) | integration plan |
-| Гипотеза → проверка → знание → PR | [knowledge promotion](https://github.com/dimkk/sobol-contracts/blob/e56d6f5c655206a52989962815ac8f91d801e7a4/docs/knowledge-promotion.md) | ARTIFACTS, role contracts |
-| Образец роли | [HR definition](https://github.com/dimkk/sobol-advisor/blob/6012c46d1245c80aee4d98ae5027581eb878fed6/matryoshkas/hr/MATRYOSHKA.yaml), [HR contract](https://github.com/dimkk/sobol-advisor/blob/6012c46d1245c80aee4d98ae5027581eb878fed6/matryoshkas/hr/CONTRACT.md) | новые definitions с новым scope, не копия памяти |
-| Существующие административные роли | [advisor module registry](https://github.com/dimkk/sobol-advisor/blob/6012c46d1245c80aee4d98ae5027581eb878fed6/matryoshkas/REGISTRY.yaml) | HOUSE: reuse and boundary |
+| Обязательство | Где отражено |
+|---|---|
+| Идентичность, иерархия, bootstrap | [CORE.infinity](../sobol-contract/CORE.infinity.md), контракты ролей, [OPERATIONS](OPERATIONS.md) |
+| Мандат, Git, приёмка, STOP, runtime | [MANDATE](../plans/MANDATE.md), [OPERATIONS](OPERATIONS.md), [BOOTSTRAP](../plans/BOOTSTRAP.md) |
+| Различие определения роли и экземпляра | [HOUSE](HOUSE.md), локальные определения, [REGISTRY](../matryoshkas/REGISTRY.yaml) |
+| Гипотеза, проверка и передача знания | [ARTIFACTS](ARTIFACTS.md), контракты ролей |
 
-Проверка аналогов: действующие [research_keeper](https://github.com/dimkk/solutions-library/blob/648e7ac4cb02350518eb7d2dbb0afb137bfdb495/matryoshkas/research_keeper/CONTRACT.md) и [applied_research_keeper](https://github.com/dimkk/sobol-applied-research/blob/835fa2b2aab2809163c5cc1d45ad75347ff9ebd4/matryoshkas/applied_research_keeper/CONTRACT.md) подтверждены по Git-контрактам. Локальные researcher и experimenter исключены по решению владельца: не дублировать Research и Lab. Reflector отличается от COO (долговременное извлечение опыта, не delivery), хранитель — от HR и OCM (владеет портфелем инициатив, не принятием норм или реорганизацией). До принятия проверить, нет ли аналога именно рефлектора; если есть, переиспользовать. Точное runtime-состояние внешних ролей не проверено. ProTrace — только для конкретных работ с риском потери треда, обычная фиксация Git — по применимым общим контрактам.
+## Проверка реестра Советника
 
-Интеграция (другие репозитории не изменены): советник принимает мандат и назначает keeper; contract keeper проверяет pinned baseline; компетентный владелец через отдельный PR добавляет dimkk/sobol-infinity в repository catalog; существующий loader обнаруживает local definitions; Pacer/launcher проверяют доступ и seat; COO координирует при необходимости; HR проводит процедуру новых знаний. Никаких центральных реестров ролей, автозапуска из metadata или копирования чужих AGENTS. Прямые ссылки в проекте — только происхождение; допустимость раскрытия источников и доступ к ним проверяются отдельно. Фактические grants и runtime не проверены, тесты интеграции NOT_RUN.
+На дату допуска отдельно проверен реестр `matryoshkas/REGISTRY.yaml` Советника. Проверка охватывала идентификаторы и назначение зарегистрированных ролей. В проверенной ревизии нет роли, отвечающей за извлечение и синтез опыта для портфеля гипотез Infinity. HR маршрутизирует предложения по знаниям, COO отслеживает исполнение, OCM проектирует организационные изменения. Точный источник проверки передан Советнику по закрытому маршруту.
+
+Исследовательская и лабораторная роли переиспользуются по действующим контрактам. [Маршруты](HOUSE.md) и [мандат](../plans/MANDATE.md) описывают область пилота. ProTrace применяется к конкретной работе с существенным риском потери треда и прогресса.
+
+Регистрация Дома в организационном каталоге идёт через отдельный PR. Существующий loader обнаруживает определения, Pacer и launcher проверяют допуск и кресло. Результаты интеграционных проверок фиксируются отдельно.

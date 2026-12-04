@@ -1,6 +1,6 @@
 # CONTRACT: infinity_reflector
 
-Статус DRAFT / NOT_INSTALLED. Родитель: infinity_keeper. Предмет: Извлечение опыта и сигналов из деятельности. Происхождение структуры — [HR definition/contract](https://github.com/dimkk/sobol-advisor/blob/6012c46d1245c80aee4d98ae5027581eb878fed6/matryoshkas/hr/CONTRACT.md), правила создания — [common policy](https://github.com/dimkk/sobol-contracts/blob/e56d6f5c655206a52989962815ac8f91d801e7a4/docs/matryoshka-creation.md). Новая роль, не копия HR или его памяти.
+Статус DRAFT / NOT_INSTALLED. Родитель: infinity_keeper. Предмет: Извлечение опыта и сигналов из деятельности. Происхождение структуры — HR definition/contract, правила создания — common policy. Новая роль, не копия HR или его памяти.
 
 ## Ответственность и границы
 
