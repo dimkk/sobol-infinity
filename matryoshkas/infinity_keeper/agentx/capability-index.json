@@ -1,0 +1,67 @@
+{
+  "version": 2,
+  "product": "sobol-infinity",
+  "surface": "mcp",
+  "value": {
+    "audience": "Advisor, home keepers, Research/Lab",
+    "outcome": "Hypotheses, reversible canaries, INFINITY-XX PRs",
+    "why": "Grows capability via evidence; separates proposal and execution",
+    "not_for": "Self-implementation, merges, grants, verdicts, COO/HR/Lab/OCM, foreign repos"
+  },
+  "verification": {
+    "method": "Draft 2020-12 schema, <=2048B, YAML parity, TA review",
+    "criteria": [
+      "Passes capability-index.schema.json <=2048B",
+      "1-for-1 parity with contract.v2.yaml",
+      "All read_only; advisor escalation; public-clean"
+    ],
+    "status": "NOT_RUN",
+    "evidence": []
+  },
+  "capabilities": [
+    {
+      "name": "check_preflight",
+      "intent": "Verify mandate, STOP, Pacer, writer lock, and slot",
+      "mutability": "read_only",
+      "kind": "validate"
+    },
+    {
+      "name": "triage_portfolio",
+      "intent": "Triage candidates/observations for slot or no-op",
+      "mutability": "read_only",
+      "kind": "discover"
+    },
+    {
+      "name": "formulate_hypothesis",
+      "intent": "Formulate hypotheses using existing skills/tools",
+      "mutability": "read_only",
+      "kind": "plan"
+    },
+    {
+      "name": "design_canary",
+      "intent": "Design reversible canaries with criteria and STOP",
+      "mutability": "read_only",
+      "kind": "plan"
+    },
+    {
+      "name": "route_research_lab",
+      "intent": "Brief research_keeper & applied_research_keeper (R1->R2)",
+      "mutability": "read_only",
+      "kind": "query"
+    },
+    {
+      "name": "review_evidence",
+      "intent": "Pre-accept evidence and draft INFINITY-XX PR",
+      "mutability": "read_only",
+      "kind": "verify"
+    },
+    {
+      "name": "report_to_advisor",
+      "intent": "Send canary briefs, proposals, and escalations",
+      "mutability": "read_only",
+      "kind": "other"
+    }
+  ],
+  "truncated": false,
+  "total": 7
+}
