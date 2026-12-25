@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -332,6 +334,203 @@ class ValidateRepoTests(unittest.TestCase):
             self.assertIn("uuid", hygiene_text)
             self.assertIn("mcp_thread_id", hygiene_text)
             self.assertIn("placeholder", hygiene_text)
+
+    def test_main_nonexistent_root_exits_nonzero(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "does-not-exist"
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = validate_repo.main(["--root", str(missing)])
+            self.assertEqual(code, 1)
+            self.assertIn("[FAIL] root:", out.getvalue())
+
+    def test_empty_root_fails_required_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            res, _ = validate_repo.run_validation(root, allow_crlf=False)
+            for check in (
+                "capability_index",
+                "contract_v2",
+                "matryoshka_manifests",
+                "proposals",
+            ):
+                self.assertTrue(res[check], f"{check} must fail on empty root")
+            self.assertTrue(
+                any(
+                    "REGISTRY.yaml" in e and "required file is missing" in e
+                    for e in res["matryoshka_manifests"]
+                ),
+                res["matryoshka_manifests"],
+            )
+
+    def test_missing_required_artifacts_fail(self) -> None:
+        targets = [
+            ("matryoshkas/REGISTRY.yaml", "matryoshka_manifests"),
+            ("matryoshkas/demo_seat/agentx/capability-index.json", "capability_index"),
+            ("matryoshkas/demo_seat/agentx/contract.v2.yaml", "contract_v2"),
+            ("matryoshkas/demo_seat/MATRYOSHKA.yaml", "matryoshka_manifests"),
+            ("proposals/INFINITY-99-test.md", "proposals"),
+        ]
+        for rel_path, check in targets:
+            with self.subTest(rel_path=rel_path), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                _build_valid_fixture(root)
+                (root / rel_path).unlink()
+                res, _ = validate_repo.run_validation(root, allow_crlf=False)
+                self.assertTrue(
+                    any("required file is missing" in e for e in res[check]),
+                    f"{rel_path}: {res[check]}",
+                )
+
+    def test_secret_pattern_ignores_ordinary_words_and_detects_modern_keys(self) -> None:
+        for word in (
+            "risk-management",
+            "task-20261225",
+            "flask-sqlalchemy",
+            "desk-workflow",
+            "mask-sensitive",
+            "ask-questions",
+        ):
+            self.assertIsNone(validate_repo._SECRET_PATTERN.search(word), word)
+
+        synthetic_proj = "s" + "k-proj-" + "A" * 24
+        synthetic_ant = "s" + "k-ant-" + "api03-" + "B" * 24
+        self.assertIsNotNone(validate_repo._SECRET_PATTERN.search(synthetic_proj))
+        self.assertIsNotNone(validate_repo._SECRET_PATTERN.search(synthetic_ant))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _build_valid_fixture(root)
+            _write_lf(
+                root / "docs" / "keys.md",
+                f"proj={synthetic_proj}\nant={synthetic_ant}\n",
+            )
+            res, _ = validate_repo.run_validation(root, allow_crlf=False)
+            secret_hits = [e for e in res["hygiene"] if "secret_or_key" in e]
+            self.assertEqual(len(secret_hits), 2, res["hygiene"])
+
+    def test_malformed_scalar_types_fail_without_type_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _build_valid_fixture(root)
+            index = _valid_index()
+            index["surface"] = ["mcp"]
+            index["verification"]["status"] = {"a": "b"}
+            index["capabilities"][0]["mutability"] = {"a": "b"}
+            index["capabilities"][0]["kind"] = ["validate"]
+            index["capabilities"][0]["aliases"] = [{}]
+            _write_lf(
+                root / "matryoshkas" / "demo_seat" / "agentx" / "capability-index.json",
+                json.dumps(index, indent=2) + "\n",
+            )
+            contract = _valid_contract()
+            contract["scenarios"][0]["status"] = ["supported"]
+            contract["verification"]["status"] = {"a": "b"}
+            _write_lf(
+                root / "matryoshkas" / "demo_seat" / "agentx" / "contract.v2.yaml",
+                yaml.safe_dump(contract, sort_keys=False, allow_unicode=True),
+            )
+
+            res, _ = validate_repo.run_validation(root, allow_crlf=False)
+            index_text = "\n".join(res["capability_index"])
+            contract_text = "\n".join(res["contract_v2"])
+            self.assertIn("surface must be one of", index_text)
+            self.assertIn("verification.status must be in", index_text)
+            self.assertIn("mutability must be in", index_text)
+            self.assertIn("kind must be in", index_text)
+            self.assertIn("aliases must be", index_text)
+            self.assertIn("scenarios[0].status must be in", contract_text)
+            self.assertIn("verification.status must be in", contract_text)
+
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = validate_repo.main(["--root", str(root)])
+            self.assertEqual(code, 1)
+            self.assertIn("[FAIL] capability_index:", out.getvalue())
+            self.assertIn("[FAIL] contract_v2:", out.getvalue())
+
+    def test_contract_counts_per_status_mismatch_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _build_valid_fixture(root)
+            contract = _valid_contract()
+            contract["counts"] = {"supported": 0, "gated": 1, "unsupported": 0}
+            _write_lf(
+                root / "matryoshkas" / "demo_seat" / "agentx" / "contract.v2.yaml",
+                yaml.safe_dump(contract, sort_keys=False, allow_unicode=True),
+            )
+            res, _ = validate_repo.run_validation(root, allow_crlf=False)
+            contract_text = "\n".join(res["contract_v2"])
+            self.assertIn("counts.supported", contract_text)
+            self.assertIn("counts.gated", contract_text)
+            self.assertNotIn("total", contract_text)
+
+    def test_contract_verification_fields_validated(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _build_valid_fixture(root)
+            contract = _valid_contract()
+            contract["verification"]["method"] = ""
+            contract["verification"]["criteria"] = []
+            contract["verification"]["status"] = "PASSED"
+            contract["verification"]["evidence"] = [""]
+            _write_lf(
+                root / "matryoshkas" / "demo_seat" / "agentx" / "contract.v2.yaml",
+                yaml.safe_dump(contract, sort_keys=False, allow_unicode=True),
+            )
+            res, _ = validate_repo.run_validation(root, allow_crlf=False)
+            contract_text = "\n".join(res["contract_v2"])
+            self.assertIn("verification.method must be a non-empty string", contract_text)
+            self.assertIn("verification.criteria must be a non-empty list", contract_text)
+            self.assertIn(
+                "verification.evidence must be a list of non-empty strings",
+                contract_text,
+            )
+
+    def test_proposal_missing_canonical_header_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _build_valid_fixture(root)
+            text = _valid_proposal_text().replace(
+                "## 3. Детали: как к этому пришли", "## 3. Детали"
+            )
+            _write_lf(root / "proposals" / "INFINITY-99-test.md", text)
+            res, _ = validate_repo.run_validation(root, allow_crlf=False)
+            self.assertTrue(
+                any(
+                    "missing canonical section header" in e
+                    for e in res["proposals"]
+                ),
+                res["proposals"],
+            )
+
+    def test_hygiene_detects_docs_email_ipv4_home_forward_slash_and_placeholder(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _build_valid_fixture(root)
+            synthetic_email = "alice" + "@" + "example.com"
+            synthetic_ip = "10." + "0." + "0." + "1"
+            synthetic_home = "/" + "ho" + "me/alice/secret.txt"
+            synthetic_fwd_path = "C:" + "/" + "Us" + "ers/alice/secret.txt"
+            synthetic_placeholder = "TO" + "DO"
+            _write_lf(
+                root / "docs" / "leak.md",
+                f"email={synthetic_email}\n"
+                f"ip={synthetic_ip}\n"
+                f"home={synthetic_home}\n"
+                f"path={synthetic_fwd_path}\n"
+                f"note={synthetic_placeholder}\n",
+            )
+            res, _ = validate_repo.run_validation(root, allow_crlf=False)
+            hygiene = res["hygiene"]
+            joined = "\n".join(hygiene)
+            self.assertIn("(email)", joined)
+            self.assertIn("(ipv4)", joined)
+            self.assertIn("(placeholder)", joined)
+            local_hits = [e for e in hygiene if "(local_path)" in e]
+            self.assertEqual(len(local_hits), 2, hygiene)
 
 
 if __name__ == "__main__":

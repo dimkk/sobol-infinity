@@ -6,7 +6,7 @@ Validates:
 2. AgentX v2 contract files (matryoshkas/*/agentx/contract.v2.yaml) + 1-for-1 parity
 3. Matryoshka YAML manifests (matryoshkas/REGISTRY.yaml, matryoshkas/*/MATRYOSHKA.yaml)
 4. INFINITY-XX proposal structure (proposals/INFINITY-*.md)
-5. D1219-01 public-repository hygiene across agentx files and tracked repo text files
+5. D1219-01 public-repository hygiene across agentx files and all text-suffixed files under the validation root
 """
 
 from __future__ import annotations
@@ -99,7 +99,7 @@ SKIP_DIR_NAMES = frozenset({".git", "__pycache__", ".venv", "venv", "node_module
 # Hygiene patterns constructed from fragments to prevent self-match on this file.
 _SECRET_PATTERN = re.compile(
     "(?:"
-    + "s" + "k-[A-Za-z0-9]{8,}"
+    + r"\bs" + "k-(?:(?:ant|proj|live|test)-)?[A-Za-z0-9_-]{20,}"
     + "|"
     + "gh" + "p_[A-Za-z0-9]{10,}"
     + "|"
@@ -111,10 +111,11 @@ _SECRET_PATTERN = re.compile(
     + ")"
 )
 _LOCAL_PATH_REPO_PATTERN = re.compile(
-    r"(?:[A-Za-z]:\\" + "Us" + r"ers\\|/" + "Us" + r"ers/)"
+    r"(?:[A-Za-z]:\\" + "Us" + r"ers\\|[A-Za-z]:/" + "Us" + r"ers/|/" + "Us" + r"ers/)"
 )
 _LOCAL_PATH_STRICT_PATTERN = re.compile(
-    r"(?:[A-Za-z]:\\" + "Us" + r"ers\\|/" + "Us" + r"ers/|/" + "ho" + r"me/)"
+    r"(?:[A-Za-z]:\\" + "Us" + r"ers\\|[A-Za-z]:/" + "Us" + r"ers/|/"
+    + "Us" + r"ers/|/" + "ho" + r"me/)"
 )
 _UUID_PATTERN = re.compile(
     r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
@@ -243,7 +244,7 @@ def validate_capability_index(
         errors.append(f"{rel}: product must match ^[a-z][a-z0-9-]{{1,31}}$")
 
     surface = data.get("surface")
-    if surface not in ALLOWED_SURFACES:
+    if not isinstance(surface, str) or surface not in ALLOWED_SURFACES:
         errors.append(
             f"{rel}: surface must be one of {sorted(ALLOWED_SURFACES)}, got {surface!r}"
         )
@@ -291,7 +292,7 @@ def validate_capability_index(
                     f"{rel}: verification.criteria must be a non-empty list of strings"
                 )
             status = verification.get("status")
-            if status not in ALLOWED_VERIFICATION_STATUS:
+            if not isinstance(status, str) or status not in ALLOWED_VERIFICATION_STATUS:
                 errors.append(
                     f"{rel}: verification.status must be in "
                     f"{sorted(ALLOWED_VERIFICATION_STATUS)}, got {status!r}"
@@ -345,12 +346,14 @@ def validate_capability_index(
                 errors.append(
                     f"{rel}: capabilities[{idx}].intent must be 1..120 non-empty chars"
                 )
-            if cap.get("mutability") not in ALLOWED_MUTABILITY:
+            mutability = cap.get("mutability")
+            if not isinstance(mutability, str) or mutability not in ALLOWED_MUTABILITY:
                 errors.append(
                     f"{rel}: capabilities[{idx}].mutability must be in "
                     f"{sorted(ALLOWED_MUTABILITY)}"
                 )
-            if cap.get("kind") not in ALLOWED_KINDS:
+            kind = cap.get("kind")
+            if not isinstance(kind, str) or kind not in ALLOWED_KINDS:
                 errors.append(
                     f"{rel}: capabilities[{idx}].kind must be in {sorted(ALLOWED_KINDS)}"
                 )
@@ -368,14 +371,16 @@ def validate_capability_index(
                     )
             if "aliases" in cap:
                 aliases = cap["aliases"]
-                if (
-                    not isinstance(aliases, list)
-                    or len(aliases) > 4
-                    or len(set(aliases)) != len(aliases)
-                    or not all(
+                if not isinstance(aliases, list) or len(aliases) > 4:
+                    errors.append(
+                        f"{rel}: capabilities[{idx}].aliases must be <=4 unique capability names"
+                    )
+                elif (
+                    not all(
                         isinstance(a, str) and CAPABILITY_NAME_RE.match(a)
                         for a in aliases
                     )
+                    or len(set(aliases)) != len(aliases)
                 ):
                     errors.append(
                         f"{rel}: capabilities[{idx}].aliases must be <=4 unique capability names"
@@ -472,7 +477,11 @@ def validate_contract_v2(
                     errors.append(
                         f"{rel}: scenarios[{idx}].{field} must be a non-empty string"
                     )
-            if sc.get("status") not in ALLOWED_SCENARIO_STATUS:
+            scenario_status = sc.get("status")
+            if (
+                not isinstance(scenario_status, str)
+                or scenario_status not in ALLOWED_SCENARIO_STATUS
+            ):
                 errors.append(
                     f"{rel}: scenarios[{idx}].status must be in "
                     f"{sorted(ALLOWED_SCENARIO_STATUS)}"
@@ -504,15 +513,36 @@ def validate_contract_v2(
                 )
         if "counts" in data:
             counts = data["counts"]
-            if not isinstance(counts, dict) or not all(
-                _is_strict_int(v) and v >= 0 for v in counts.values()
-            ):
-                errors.append(f"{rel}: counts must be a mapping of non-negative ints")
-            elif sum(counts.values()) != len(scenarios):
-                errors.append(
-                    f"{rel}: sum(counts.values()) ({sum(counts.values())}) "
-                    f"must equal len(scenarios) ({len(scenarios)})"
+            if (
+                not isinstance(counts, dict)
+                or set(counts.keys()) != set(ALLOWED_SCENARIO_STATUS)
+                or not all(
+                    isinstance(k, str)
+                    and k in ALLOWED_SCENARIO_STATUS
+                    and _is_strict_int(v)
+                    and v >= 0
+                    for k, v in counts.items()
                 )
+            ):
+                errors.append(
+                    f"{rel}: counts must map {sorted(ALLOWED_SCENARIO_STATUS)} "
+                    "to non-negative ints"
+                )
+            else:
+                actual_counts = {status_name: 0 for status_name in ALLOWED_SCENARIO_STATUS}
+                for sc in scenarios:
+                    if not isinstance(sc, dict):
+                        continue
+                    sc_status = sc.get("status")
+                    if isinstance(sc_status, str) and sc_status in actual_counts:
+                        actual_counts[sc_status] += 1
+                for status_name in sorted(ALLOWED_SCENARIO_STATUS):
+                    if counts[status_name] != actual_counts[status_name]:
+                        errors.append(
+                            f"{rel}: counts.{status_name} ({counts[status_name]}) "
+                            f"must equal scenarios status count "
+                            f"({actual_counts[status_name]})"
+                        )
 
     capabilities = data.get("capabilities")
     if not isinstance(capabilities, list) or len(capabilities) == 0:
@@ -562,8 +592,19 @@ def validate_contract_v2(
     if not isinstance(verification, dict):
         errors.append(f"{rel}: verification must be a mapping")
     else:
+        if not _is_non_empty_str(verification.get("method")):
+            errors.append(f"{rel}: verification.method must be a non-empty string")
+        criteria = verification.get("criteria")
+        if (
+            not isinstance(criteria, list)
+            or len(criteria) < 1
+            or not all(_is_non_empty_str(item) for item in criteria)
+        ):
+            errors.append(
+                f"{rel}: verification.criteria must be a non-empty list of non-empty strings"
+            )
         status = verification.get("status")
-        if status not in ALLOWED_VERIFICATION_STATUS:
+        if not isinstance(status, str) or status not in ALLOWED_VERIFICATION_STATUS:
             errors.append(
                 f"{rel}: verification.status must be in "
                 f"{sorted(ALLOWED_VERIFICATION_STATUS)}, got {status!r}"
@@ -571,14 +612,19 @@ def validate_contract_v2(
         evidence = verification.get("evidence")
         if not isinstance(evidence, list):
             errors.append(f"{rel}: verification.evidence must be a list")
-        elif status == "NOT_RUN" and evidence != []:
-            errors.append(
-                f"{rel}: verification.status == NOT_RUN requires evidence == []"
-            )
-        elif status in ("PASSED", "FAILED") and len(evidence) < 1:
-            errors.append(
-                f"{rel}: verification.status == {status} requires >= 1 evidence item"
-            )
+        else:
+            if not all(_is_non_empty_str(item) for item in evidence):
+                errors.append(
+                    f"{rel}: verification.evidence must be a list of non-empty strings"
+                )
+            if status == "NOT_RUN" and evidence != []:
+                errors.append(
+                    f"{rel}: verification.status == NOT_RUN requires evidence == []"
+                )
+            elif status in ("PASSED", "FAILED") and len(evidence) < 1:
+                errors.append(
+                    f"{rel}: verification.status == {status} requires >= 1 evidence item"
+                )
 
     feedback = data.get("feedback")
     if not isinstance(feedback, dict):
@@ -687,12 +733,7 @@ def validate_hygiene(
         ("mcp_thread_id", _MCP_THREAD_PATTERN),
         ("placeholder", _PLACEHOLDER_PATTERN),
     ]
-    repo_patterns = [
-        ("secret_or_key", _SECRET_PATTERN),
-        ("local_path", _LOCAL_PATH_REPO_PATTERN),
-        ("uuid", _UUID_PATTERN),
-        ("mcp_thread_id", _MCP_THREAD_PATTERN),
-    ]
+    repo_patterns = strict_patterns
 
     agentx_files = sorted(
         p for p in root.glob("matryoshkas/*/agentx/*") if p.is_file()
@@ -735,6 +776,7 @@ def run_validation(
     contract_schema: Path | None = None,
 ) -> tuple[dict[str, list[str]], list[str]]:
     results: dict[str, list[str]] = {
+        "root": [],
         "capability_index": [],
         "contract_v2": [],
         "matryoshka_manifests": [],
@@ -743,8 +785,20 @@ def run_validation(
     }
     notes: list[str] = []
 
+    if not root.exists() or not root.is_dir():
+        results["root"].append(
+            f"{root}: repository root does not exist or is not a directory"
+        )
+        notes.append("validation aborted: invalid repository root")
+        return results, notes
+
     parsed_indices: dict[Path, dict[str, Any]] = {}
     index_files = sorted(root.glob("matryoshkas/*/agentx/capability-index.json"))
+    if not index_files:
+        results["capability_index"].append(
+            "matryoshkas/*/agentx/capability-index.json: "
+            "at least one required file is missing"
+        )
     for idx_path in index_files:
         data, errs = validate_capability_index(
             idx_path, root, allow_crlf=allow_crlf, schema_path=index_schema
@@ -754,6 +808,11 @@ def run_validation(
             parsed_indices[idx_path.parent] = data
 
     contract_files = sorted(root.glob("matryoshkas/*/agentx/contract.v2.yaml"))
+    if not contract_files:
+        results["contract_v2"].append(
+            "matryoshkas/*/agentx/contract.v2.yaml: "
+            "at least one required file is missing"
+        )
     for c_path in contract_files:
         sibling_index = parsed_indices.get(c_path.parent)
         errs = validate_contract_v2(
@@ -769,13 +828,26 @@ def run_validation(
     registry = root / "matryoshkas" / "REGISTRY.yaml"
     if registry.is_file():
         manifest_files.append(registry)
-    manifest_files.extend(sorted(root.glob("matryoshkas/*/MATRYOSHKA.yaml")))
+    else:
+        results["matryoshka_manifests"].append(
+            "matryoshkas/REGISTRY.yaml: required file is missing"
+        )
+    matryoshka_files = sorted(root.glob("matryoshkas/*/MATRYOSHKA.yaml"))
+    if not matryoshka_files:
+        results["matryoshka_manifests"].append(
+            "matryoshkas/*/MATRYOSHKA.yaml: at least one required file is missing"
+        )
+    manifest_files.extend(matryoshka_files)
     for m_path in manifest_files:
         results["matryoshka_manifests"].extend(
             validate_matryoshka_yaml(m_path, root, allow_crlf=allow_crlf)
         )
 
     proposal_files = sorted(root.glob("proposals/INFINITY-*.md"))
+    if not proposal_files:
+        results["proposals"].append(
+            "proposals/INFINITY-*.md: at least one required file is missing"
+        )
     for p_path in proposal_files:
         results["proposals"].extend(
             validate_proposal(p_path, root, allow_crlf=allow_crlf, notes=notes)
